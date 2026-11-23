@@ -69,7 +69,7 @@ static void kemu_chip8_op_code_0(kemu_chip8_t* chip, uint16_t i) {
   if (i == 0x00e0) {
     kemu_display_clear(chip->display);
   } else if (i == 0x00ee) {
-    chip->pc = chip->stack[chip->sp--];
+    chip->pc = chip->stack[--chip->sp];
   }
 }
 
@@ -123,36 +123,51 @@ static void kemu_chip8_op_code_8(kemu_chip8_t* chip, uint16_t i) {
       chip->v[kemu_chip8_get_X(i)] ^= chip->v[kemu_chip8_get_Y(i)];
       break;
     case 4: {
-      chip->v[KEMU_CHIP8_FLAG_REG] = 0;
       uint8_t x = chip->v[kemu_chip8_get_X(i)];
       uint8_t y = chip->v[kemu_chip8_get_Y(i)];
+      chip->v[kemu_chip8_get_X(i)] = x + y;
       if (y > (255 - x)) {
         chip->v[KEMU_CHIP8_FLAG_REG] = 1;
+      } else {
+        chip->v[KEMU_CHIP8_FLAG_REG] = 0;
       }
-      chip->v[kemu_chip8_get_X(i)] = x + y;
     } break;
     case 5: {
-      chip->v[KEMU_CHIP8_FLAG_REG] = 0;
       uint8_t x = chip->v[kemu_chip8_get_X(i)];
       uint8_t y = chip->v[kemu_chip8_get_Y(i)];
-      if (x > y) {
-        chip->v[KEMU_CHIP8_FLAG_REG] = 1;
-      }
       chip->v[kemu_chip8_get_X(i)] = x - y;
+      if (x >= y) {
+        chip->v[KEMU_CHIP8_FLAG_REG] = 1;
+      } else {
+        chip->v[KEMU_CHIP8_FLAG_REG] = 0;
+      }
     } break;
-    case 6:
-      break;
+    case 6: {
+      if (chip->quirk & KEMU_CHIP8_QUIRK_SHIFT) {
+        chip->v[kemu_chip8_get_X(i)] = chip->v[kemu_chip8_get_Y(i)];
+      }
+      uint8_t carry = (chip->v[kemu_chip8_get_X(i)] & 0x01);
+      chip->v[kemu_chip8_get_X(i)] >>= 1;
+      chip->v[KEMU_CHIP8_FLAG_REG] = carry;
+    } break;
     case 7: {
-      chip->v[KEMU_CHIP8_FLAG_REG] = 0;
       uint8_t x = chip->v[kemu_chip8_get_X(i)];
       uint8_t y = chip->v[kemu_chip8_get_Y(i)];
-      if (x < y) {
-        chip->v[KEMU_CHIP8_FLAG_REG] = 1;
-      }
       chip->v[kemu_chip8_get_X(i)] = y - x;
+      if (x <= y) {
+        chip->v[KEMU_CHIP8_FLAG_REG] = 1;
+      } else {
+        chip->v[KEMU_CHIP8_FLAG_REG] = 0;
+      }
     } break;
-    case 14:
-      break;
+    case 14: {
+      if (chip->quirk & KEMU_CHIP8_QUIRK_SHIFT) {
+        chip->v[kemu_chip8_get_X(i)] = chip->v[kemu_chip8_get_Y(i)];
+      }
+      uint8_t carry = ((chip->v[kemu_chip8_get_X(i)] & 0x80) >> 7);
+      chip->v[kemu_chip8_get_X(i)] <<= 1;
+      chip->v[KEMU_CHIP8_FLAG_REG] = carry;
+    } break;
     default:
       kemu_chip8_op_not_impl(chip, i);
       break;
@@ -167,6 +182,10 @@ static void kemu_chip8_op_code_9(kemu_chip8_t* chip, uint16_t i) {
 
 static void kemu_chip8_op_code_A(kemu_chip8_t* chip, uint16_t i) {
   chip->i = kemu_chip8_imm_12(i);
+}
+
+static void kemu_chip8_op_code_C(kemu_chip8_t* chip, uint16_t i) {
+  chip->v[kemu_chip8_get_X(i)] = (uint8_t)(rand() & kemu_chip8_imm_8(i));
 }
 
 static void kemu_chip8_op_code_D(kemu_chip8_t* chip, uint16_t i) {
@@ -195,21 +214,75 @@ static void kemu_chip8_op_code_D(kemu_chip8_t* chip, uint16_t i) {
   }
 }
 
+static void kemu_chip8_op_code_F(kemu_chip8_t* chip, uint16_t i) {
+  switch (kemu_chip8_imm_8(i)) {
+    case 0x07:
+      chip->v[kemu_chip8_get_X(i)] = chip->delay_timer;
+      break;
+    case 0x15:
+      chip->delay_timer = chip->v[kemu_chip8_get_X(i)];
+      break;
+    case 0x18:
+      chip->sound_timer = chip->v[kemu_chip8_get_X(i)];
+      break;
+    case 0x1e:
+      chip->i += chip->v[kemu_chip8_get_X(i)];
+      break;
+    case 0x29:
+      chip->i = KEMU_CHIP8_FONT_OFF +
+                (chip->v[kemu_chip8_get_X(i)] * KEMU_CHIP8_FONT_SIZE);
+      break;
+    case 0x33: {
+      uint8_t x = chip->v[kemu_chip8_get_X(i)];
+      int8_t off = 2;
+      do {
+        chip->ram[chip->i + off] = x % 10;
+        x /= 10;
+        off--;
+      } while ((off >= 0));
+    } break;
+    case 0x55: {
+      uint8_t x = kemu_chip8_get_X(i);
+      for (uint8_t idx = 0; idx <= x; idx++) {
+        chip->ram[(chip->i + idx)] = chip->v[idx];
+      }
+    } break;
+    case 0x65: {
+      uint8_t x = kemu_chip8_get_X(i);
+      for (uint8_t idx = 0; idx <= x; idx++) {
+        chip->v[idx] = chip->ram[(chip->i + idx)];
+      }
+    } break;
+    default:
+      kemu_chip8_op_not_impl(chip, i);
+      break;
+  }
+}
+
 static void kemu_chip8_exec(kemu_chip8_t* chip, uint16_t i) {
   chip->ops[kemu_chip8_itype(i)](chip, i);
 }
 
 static kemu_chip8_op_t ops[KEMU_CHIP8_OP_CNT] = {
-    kemu_chip8_op_code_0,   kemu_chip8_op_code_1, kemu_chip8_op_code_2,
-    kemu_chip8_op_code_3,   kemu_chip8_op_code_4, kemu_chip8_op_code_5,
-    kemu_chip8_op_code_6,   kemu_chip8_op_code_7, kemu_chip8_op_code_8,
-    kemu_chip8_op_code_9,   kemu_chip8_op_code_A, kemu_chip8_op_not_impl,
-    kemu_chip8_op_not_impl, kemu_chip8_op_code_D, kemu_chip8_op_not_impl,
-    kemu_chip8_op_not_impl,
+    kemu_chip8_op_code_0,   /* Clear Screen, Retrun from subroutine*/
+    kemu_chip8_op_code_1,   /* Jump */
+    kemu_chip8_op_code_2,   /* Call subroutine */
+    kemu_chip8_op_code_3,   /* Skip if Vx equal NN */
+    kemu_chip8_op_code_4,   /* Skip if Vx not equal NN */
+    kemu_chip8_op_code_5,   /* Skip if Vx Vy equal */
+    kemu_chip8_op_code_6,   /* Set Vx to NN */
+    kemu_chip8_op_code_7,   /* Add */
+    kemu_chip8_op_code_8,   /* Logical and arithmetic instructions */
+    kemu_chip8_op_code_9,   /* Skip if Vx Vy not equal */
+    kemu_chip8_op_code_A,   /* Set index*/
+    kemu_chip8_op_not_impl, /* Jump with offset */
+    kemu_chip8_op_code_C,   /* Random number */
+    kemu_chip8_op_code_D,   /* Display */
+    kemu_chip8_op_not_impl, /* Skip if key */
+    kemu_chip8_op_code_F,   /* Timers, Misc */
 };
 
-/* Load rom to ram
- * ***********************************************************/
+/* Load rom to ram ************************************************************/
 
 static int kemu_chip8_load_rom(kemu_chip8_t* chip, const char* rom_path) {
   int rc = 0;
@@ -246,8 +319,23 @@ l_end:
   return rc;
 }
 
-/* Public API
- * ****************************************************************/
+/* Timer update ***************************************************************/
+
+static void kemu_chip8_timer_update(kemu_chip8_t* chip) {
+  if (!chip) {
+    return;
+  }
+
+  if (chip->delay_timer > 0) {
+    chip->delay_timer--;
+  }
+
+  if (chip->sound_timer > 0) {
+    chip->sound_timer--;
+  }
+}
+
+/* Public API *****************************************************************/
 
 int kemu_chip8_init(kemu_chip8_t* chip, kemu_display_t* display,
                     const char* rom_path) {
@@ -267,6 +355,9 @@ int kemu_chip8_init(kemu_chip8_t* chip, kemu_display_t* display,
   }
   chip->pc = KEMU_CHIP8_RAM_OFF;
   chip->ops = ops;
+
+  /* starting out with standard CHIP-8 */
+  chip->quirk |= KEMU_CHIP8_QUIRK_SHIFT;
 
 l_end:
   return rc;
@@ -288,6 +379,7 @@ int kemu_chip8_run(kemu_chip8_t* chip) {
       kemu_chip8_exec(chip, inst);
     }
     kemu_display_update(chip->display);
+    kemu_chip8_timer_update(chip);
 
     kemu_chip8_time_get(&end);
     unsigned int elapsed = ((end.tv_nsec - start.tv_nsec) / 1000);

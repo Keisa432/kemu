@@ -10,9 +10,12 @@ extern "C" {
 #endif
 
 #define KEMU_CHIP8_RAM_SIZE 4096
-#define KEMU_CHIP8_FONT_OFF 0x050
 #define KEMU_CHIP8_RAM_OFF 0x200
 
+#define KEMU_CHIP8_FONT_OFF 0x050
+#define KEMU_CHIP8_FONT_SIZE 5
+
+#define KEMU_CHIP8_KEY_CNT 16
 #define KEMU_CHIP8_REG_CNT 16
 #define KEMU_CHIP8_FLAG_REG 0x0F
 
@@ -20,10 +23,13 @@ extern "C" {
 
 #define KEMU_CHIP8_OP_CNT 16
 
+#define KEMU_CHIP8_QUIRK_SHIFT (1 << 0) /* if set writes VY to VX before shifting */
+
 typedef struct kemu_chip8_s kemu_chip8_t;
 typedef void (*kemu_chip8_op_t)(kemu_chip8_t*, uint16_t);
 
 struct kemu_chip8_s {
+  uint8_t quirk;                    /* CHIP-8 quirks */
   uint8_t ram[KEMU_CHIP8_RAM_SIZE]; /* RAM of emulator */
   uint16_t i;                       /* index register  */
   uint8_t v[KEMU_CHIP8_REG_CNT];    /* general purpose registers*/
@@ -34,6 +40,7 @@ struct kemu_chip8_s {
   uint8_t sp;
   kemu_chip8_op_t* ops;
   kemu_display_t* display;
+  uint8_t keys[KEMU_CHIP8_KEY_CNT];
 };
 
 int kemu_chip8_init(kemu_chip8_t* chip, kemu_display_t* display,

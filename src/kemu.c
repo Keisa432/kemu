@@ -1,9 +1,9 @@
-#include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <time.h>
 #include <sys/stat.h>
 
 #include "kemu_display.h"
@@ -116,6 +116,8 @@ int main(int argc, char** argv) {
   kemu_args_t args = {0};
 
   (void)chip;
+
+  srand((unsigned int )time(NULL));
 
   if (parse_args(argc, argv, &args) != 0) {
     print_help();

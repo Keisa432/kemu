@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "kemu_display.h"
+#include "kemu_hmi.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -15,7 +16,6 @@ extern "C" {
 #define KEMU_CHIP8_FONT_OFF 0x050
 #define KEMU_CHIP8_FONT_SIZE 5
 
-#define KEMU_CHIP8_KEY_CNT 16
 #define KEMU_CHIP8_REG_CNT 16
 #define KEMU_CHIP8_FLAG_REG 0x0F
 
@@ -23,7 +23,8 @@ extern "C" {
 
 #define KEMU_CHIP8_OP_CNT 16
 
-#define KEMU_CHIP8_QUIRK_SHIFT (1 << 0) /* if set writes VY to VX before shifting */
+#define KEMU_CHIP8_QUIRK_SHIFT \
+  (1 << 0) /* if set writes VY to VX before shifting */
 
 typedef struct kemu_chip8_s kemu_chip8_t;
 typedef void (*kemu_chip8_op_t)(kemu_chip8_t*, uint16_t);
@@ -40,11 +41,11 @@ struct kemu_chip8_s {
   uint8_t sp;
   kemu_chip8_op_t* ops;
   kemu_display_t* display;
-  uint8_t keys[KEMU_CHIP8_KEY_CNT];
+  kemu_hmi_t* hmi;
 };
 
 int kemu_chip8_init(kemu_chip8_t* chip, kemu_display_t* display,
-                    const char* rom_path);
+                    kemu_hmi_t* hmi, const char* rom_path);
 int kemu_chip8_run(kemu_chip8_t* chip);
 
 #ifdef __cplusplus

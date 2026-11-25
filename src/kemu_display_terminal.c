@@ -87,7 +87,7 @@ int kemu_display_terminal_update(kemu_display_t* display) {
   return 0;
 }
 
-static struct kemu_display_ops_s ops = {
+static kemu_display_ops_t ops = {
     .destroy = kemu_display_terminal_destroy,
     .clear = kemu_display_terminal_clear,
     .set_pixel = kemu_display_terminal_pixel_set,

@@ -1,7 +1,7 @@
-#include "kemu_display.h"
-
 #include <stdlib.h>
+#include <stdio.h>
 
+#include "kemu_display.h"
 #include "kemu_display_ctx.h"
 
 kemu_display_t* kemu_display_new(int type, unsigned width, unsigned height) {
@@ -10,7 +10,7 @@ kemu_display_t* kemu_display_new(int type, unsigned width, unsigned height) {
       return kemu_display_terminal_new(width, height);
       break;
     default:
-      return NULL;
+      fprintf(stderr, "Unknown display type %d\n", type);
       break;
   }
   return NULL;

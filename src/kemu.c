@@ -7,14 +7,11 @@
 #include <sys/stat.h>
 
 #include "kemu_display.h"
+#include "kemu_hmi.h"
 #include "kemu_chip8.h"
 
 #define KEMU_ARG_TYPE_SHORT 1
 #define KEMU_ARG_TYPE_LONG 2
-
-// TODO define fonts
-// TODO define offset for rom to be loaded at
-// TODO 700 chip 8 instructions per second should be default -> measure
 
 typedef struct kemu_args_s {
   char* path;
@@ -129,13 +126,15 @@ int main(int argc, char** argv) {
     fprintf(stderr, "Could not create display\n");
     goto l_error;
   }
-
-  if (kemu_chip8_init(&chip, d, args.path) != 0) {
+  kemu_hmi_t* h = kemu_hmi_new(KEMU_HMI_TERMINAL);
+  if (!h) {
+    fprintf(stderr, "Could not create HMI\n");
     goto l_error;
   }
-  // TODO main loop(60hz) read inputs, fetch decode execute insturction N times, N ~ 10-15
-  // update display if necessary, dec timers, sleep
 
+  if (kemu_chip8_init(&chip, d, h, args.path) != 0) {
+    goto l_error;
+  }
   return kemu_chip8_run(&chip);
 
 l_error:

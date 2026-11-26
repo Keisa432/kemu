@@ -6,12 +6,6 @@
 
 #define KEMU_TERMINAL_WIDTH_SCALE 2
 
-#define TODO(_s)                                  \
-  do {                                            \
-    fprintf(stderr, "TODO: %s:%s", __FILE__, _s); \
-    abort();                                      \
-  } while (0)
-
 typedef struct kemu_display_terminal_s {
   kemu_display_t base;
   unsigned char pixel;

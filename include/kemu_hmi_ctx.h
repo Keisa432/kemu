@@ -25,6 +25,8 @@ struct kemu_hmi_ops_s {
   int (*key_pressed)(kemu_hmi_t* hmi, uint8_t key);
 };
 
+kemu_hmi_t* kemu_hmi_terminal_new(void);
+
 #ifdef __cplusplus
 }
 #endif

@@ -2,6 +2,9 @@
 #define KEMU_COMMON_H
 
 #include <stdlib.h>
+#include <stddef.h>
+#include <errno.h>
+#include <string.h>
 
 #ifdef __cplusplus
 extern "C" {

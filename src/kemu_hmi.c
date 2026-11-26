@@ -8,6 +8,7 @@
 kemu_hmi_t* kemu_hmi_new(int type) {
   switch (type) {
     case KEMU_HMI_TERMINAL:
+      return kemu_hmi_terminal_new();
       break;
     default:
       fprintf(stderr, "Unknown HMI type %d\n", type);

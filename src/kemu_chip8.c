@@ -198,6 +198,11 @@ static void kemu_chip8_op_code_C(kemu_chip8_t* chip, uint16_t i) {
   chip->v[kemu_chip8_get_X(i)] = (uint8_t)(rand() & kemu_chip8_imm_8(i));
 }
 
+static void kemu_chip8_op_code_B(kemu_chip8_t* chip, uint16_t i) {
+  chip->pc = chip->v[0] + kemu_chip8_imm_12(i);
+}
+
+
 static void kemu_chip8_op_code_D(kemu_chip8_t* chip, uint16_t i) {
   unsigned x = chip->v[kemu_chip8_get_X(i)] % 63;
   unsigned y = chip->v[kemu_chip8_get_Y(i)] % 31;
@@ -226,19 +231,6 @@ static void kemu_chip8_op_code_D(kemu_chip8_t* chip, uint16_t i) {
 
 static void kemu_chip8_op_code_E(kemu_chip8_t* chip, uint16_t i) {
   switch (kemu_chip8_imm_8(i)) {
-    case 0x0a: {
-      int found = 0;
-      for (int j = 0; j < KEMU_HMI_KEY_CNT; j++) {
-        if (kemu_hmi_key_pressed(chip->hmi, j)) {
-          chip->v[kemu_chip8_get_X(i)] = (j + 1);
-          found = 1;
-          break;
-        }
-      }
-      if (!found) {
-        chip->pc -= 2;
-      }
-    } break;
     case 0x9e:
       if (kemu_hmi_key_pressed(chip->hmi, chip->v[kemu_chip8_get_X(i)])) {
         chip->pc += 2;
@@ -294,6 +286,19 @@ static void kemu_chip8_op_code_F(kemu_chip8_t* chip, uint16_t i) {
         chip->v[idx] = chip->ram[(chip->i + idx)];
       }
     } break;
+    case 0x0a: {
+      int found = 0;
+      for (int j = 0; j < KEMU_HMI_KEY_CNT; j++) {
+        if (kemu_hmi_key_pressed(chip->hmi, j)) {
+          chip->v[kemu_chip8_get_X(i)] = (j + 1);
+          found = 1;
+          break;
+        }
+      }
+      if (!found) {
+        chip->pc -= 2;
+      }
+    } break;
     default:
       kemu_chip8_op_not_impl(chip, i);
       break;
@@ -316,7 +321,7 @@ static kemu_chip8_op_t ops[KEMU_CHIP8_OP_CNT] = {
     kemu_chip8_op_code_8,   /* Logical and arithmetic instructions */
     kemu_chip8_op_code_9,   /* Skip if Vx Vy not equal */
     kemu_chip8_op_code_A,   /* Set index*/
-    kemu_chip8_op_not_impl, /* Jump with offset */
+    kemu_chip8_op_code_B, /* Jump with offset */
     kemu_chip8_op_code_C,   /* Random number */
     kemu_chip8_op_code_D,   /* Display */
     kemu_chip8_op_code_E,   /* Skip if key, wait for key */

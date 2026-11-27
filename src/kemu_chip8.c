@@ -202,6 +202,8 @@ static void kemu_chip8_op_code_D(kemu_chip8_t* chip, uint16_t i) {
     uint8_t s = chip->ram[chip->i + k];
     for (int j = 7; j >= 0; j--) {
       unsigned pixel = ((s >> j) & 0x01);
+      if(!pixel) continue;
+
       unsigned curr;
       if (kemu_display_pixel_get(chip->display, x + (7 - j), y, &curr) != 0) {
         break;
@@ -210,9 +212,7 @@ static void kemu_chip8_op_code_D(kemu_chip8_t* chip, uint16_t i) {
       if (curr && pixel) {
         pixel = 0;
         chip->v[KEMU_CHIP8_FLAG_REG] = 1;
-      } else if (!pixel) {
-        continue;
-      }
+      } 
 
       if (kemu_display_pixel_set(chip->display, x + (7 - j), y, pixel) != 0) {
         break;

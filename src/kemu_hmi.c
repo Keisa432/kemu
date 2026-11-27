@@ -40,3 +40,11 @@ int kemu_hmi_key_pressed(kemu_hmi_t* hmi, uint8_t key) {
 
   return hmi->ops->key_pressed(hmi, key);
 }
+
+int kemu_hmi_cmd_keys_get(kemu_hmi_t* hmi) {
+  if(!hmi) {
+    return -1;
+  } 
+
+  return hmi->ops->cmd_keys_get(hmi);
+}

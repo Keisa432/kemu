@@ -4,6 +4,7 @@
 #include <termios.h>
 #include <unistd.h>
 
+#include "kemu_hmi.h"
 #include "kemu_hmi_ctx.h"
 
 #define KEMU_HMI_KITTY_CSI "\x1b\x5b"
@@ -16,6 +17,7 @@ typedef struct kemu_hmi_terminal_s {
   struct termios saved;
   uint8_t buf[128];
   size_t off;
+  uint8_t flags;
 } kemu_hmi_terminal_t;
 
 typedef struct kemu_hmi_key_s {
@@ -102,6 +104,16 @@ void kemu_hmi_terminal_key_parse(kemu_hmi_terminal_t* h, uint8_t* buf,
   if (idx == -1) {
     return;
   }
+
+  /*ctrl pressed set system actions */
+  if((modifier - 1) == 4) {
+    if(key == 'r') {
+      h->flags |= KEMU_HMI_CMD_RELOAD;
+    } else if (key == 'c') {
+      h->flags |= KEMU_HMI_CMD_END;
+    }
+  }
+
   if (event == 1) {
     h->base.keys[idx] = 1;
   } else if (event == 3) {
@@ -170,10 +182,18 @@ static int kemu_hmi_terminal_key_pressed(kemu_hmi_t* hmi, uint8_t key) {
   return (hmi->keys[(key)] == 1) ? 1 : 0;
 }
 
+static int kemu_hmi_terminal_cmd_keys_get(kemu_hmi_t* hmi) {
+  kemu_hmi_terminal_t* h = container_of(hmi, kemu_hmi_terminal_t, base);
+  int cmd = h->flags;
+  h->flags = 0;
+  return cmd;
+}
+
 static kemu_hmi_ops_t ops = {
     .destory = kemu_hmi_terminal_destory,
     .poll = kemu_hmi_terminal_poll,
     .key_pressed = kemu_hmi_terminal_key_pressed,
+    .cmd_keys_get = kemu_hmi_terminal_cmd_keys_get,
 };
 
 /* Public API *****************************************************************/

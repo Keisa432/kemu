@@ -1,7 +1,6 @@
 #include "kemu_chip8.h"
 
 #include <errno.h>
-#include <signal.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,15 +29,6 @@ static uint8_t ram_fonts[] = {
     0xF0, 0x80, 0xF0, 0x80, 0x80   // F
 
 };
-
-static sig_atomic_t g_kemu_end = 0;
-
-/* Signal handler ************************************************************/
-
-static void handle_signal(int sig) {
-  (void)sig;
-  g_kemu_end = 1;
-}
 
 /* Time helper ***************************************************************/
 
@@ -202,10 +192,9 @@ static void kemu_chip8_op_code_B(kemu_chip8_t* chip, uint16_t i) {
   chip->pc = chip->v[0] + kemu_chip8_imm_12(i);
 }
 
-
 static void kemu_chip8_op_code_D(kemu_chip8_t* chip, uint16_t i) {
-  unsigned x = chip->v[kemu_chip8_get_X(i)] % 63;
-  unsigned y = chip->v[kemu_chip8_get_Y(i)] % 31;
+  unsigned x = chip->v[kemu_chip8_get_X(i)] % 64;
+  unsigned y = chip->v[kemu_chip8_get_Y(i)] % 32;
   unsigned n = kemu_chip8_imm_4(i);
 
   chip->v[KEMU_CHIP8_FLAG_REG] = 0;
@@ -217,10 +206,14 @@ static void kemu_chip8_op_code_D(kemu_chip8_t* chip, uint16_t i) {
       if (kemu_display_pixel_get(chip->display, x + (7 - j), y, &curr) != 0) {
         break;
       }
+
       if (curr && pixel) {
         pixel = 0;
         chip->v[KEMU_CHIP8_FLAG_REG] = 1;
+      } else if (!pixel) {
+        continue;
       }
+
       if (kemu_display_pixel_set(chip->display, x + (7 - j), y, pixel) != 0) {
         break;
       }
@@ -310,25 +303,26 @@ static void kemu_chip8_exec(kemu_chip8_t* chip, uint16_t i) {
 }
 
 static kemu_chip8_op_t ops[KEMU_CHIP8_OP_CNT] = {
-    kemu_chip8_op_code_0,   /* Clear Screen, Retrun from subroutine*/
-    kemu_chip8_op_code_1,   /* Jump */
-    kemu_chip8_op_code_2,   /* Call subroutine */
-    kemu_chip8_op_code_3,   /* Skip if Vx equal NN */
-    kemu_chip8_op_code_4,   /* Skip if Vx not equal NN */
-    kemu_chip8_op_code_5,   /* Skip if Vx Vy equal */
-    kemu_chip8_op_code_6,   /* Set Vx to NN */
-    kemu_chip8_op_code_7,   /* Add */
-    kemu_chip8_op_code_8,   /* Logical and arithmetic instructions */
-    kemu_chip8_op_code_9,   /* Skip if Vx Vy not equal */
-    kemu_chip8_op_code_A,   /* Set index*/
+    kemu_chip8_op_code_0, /* Clear Screen, Retrun from subroutine*/
+    kemu_chip8_op_code_1, /* Jump */
+    kemu_chip8_op_code_2, /* Call subroutine */
+    kemu_chip8_op_code_3, /* Skip if Vx equal NN */
+    kemu_chip8_op_code_4, /* Skip if Vx not equal NN */
+    kemu_chip8_op_code_5, /* Skip if Vx Vy equal */
+    kemu_chip8_op_code_6, /* Set Vx to NN */
+    kemu_chip8_op_code_7, /* Add */
+    kemu_chip8_op_code_8, /* Logical and arithmetic instructions */
+    kemu_chip8_op_code_9, /* Skip if Vx Vy not equal */
+    kemu_chip8_op_code_A, /* Set index*/
     kemu_chip8_op_code_B, /* Jump with offset */
-    kemu_chip8_op_code_C,   /* Random number */
-    kemu_chip8_op_code_D,   /* Display */
-    kemu_chip8_op_code_E,   /* Skip if key, wait for key */
-    kemu_chip8_op_code_F,   /* Timers, Misc */
+    kemu_chip8_op_code_C, /* Random number */
+    kemu_chip8_op_code_D, /* Display */
+    kemu_chip8_op_code_E, /* Skip if key, wait for key */
+    kemu_chip8_op_code_F, /* Timers, Misc */
 };
 
-/* Load rom to ram ************************************************************/
+/* Load rom to ram
+ * *********************************************11q***************/
 
 static int kemu_chip8_load_rom(kemu_chip8_t* chip, const char* rom_path) {
   int rc = 0;
@@ -381,25 +375,6 @@ static void kemu_chip8_timer_update(kemu_chip8_t* chip) {
   }
 }
 
-/* Registe Signal *************************************************************/
-
-static int kemu_chip8_register_sig_handler(void) {
-  struct sigaction sa;
-
-  sa.sa_handler = handle_signal;
-  sigemptyset(&sa.sa_mask);
-
-  /* Wakes up read and other blocking calls with EINTR */
-  sa.sa_flags = 0;
-
-  if ((sigaction(SIGINT, &sa, NULL) == -1) ||
-      (sigaction(SIGTERM, &sa, NULL) == -1)) {
-    fprintf(stderr, "Failed to register signal handler.\n");
-    return -1;
-  }
-  return 0;
-}
-
 /* Public API *****************************************************************/
 
 int kemu_chip8_init(kemu_chip8_t* chip, kemu_display_t* display,
@@ -413,9 +388,10 @@ int kemu_chip8_init(kemu_chip8_t* chip, kemu_display_t* display,
 
   chip->hmi = hmi;
   chip->display = display;
+  chip->rom_path = rom_path;
   memcpy(chip->ram + KEMU_CHIP8_FONT_OFF, ram_fonts, sizeof(ram_fonts));
 
-  rc = kemu_chip8_load_rom(chip, rom_path);
+  rc = kemu_chip8_load_rom(chip, chip->rom_path);
   if (rc != 0) {
     goto l_end;
   }
@@ -427,11 +403,6 @@ int kemu_chip8_init(kemu_chip8_t* chip, kemu_display_t* display,
 
   kemu_display_clear(chip->display);
 
-  rc = kemu_chip8_register_sig_handler();
-  if (rc != 0) {
-    goto l_end;
-  }
-
 l_end:
   return rc;
 }
@@ -439,7 +410,7 @@ l_end:
 int kemu_chip8_run(kemu_chip8_t* chip) {
   unsigned int frame_time = ((1000 * 1000) / 60);
 
-  while (g_kemu_end != 1) {
+  while (1) {
     struct timespec start, end;
 
     kemu_chip8_time_get(&start);
@@ -458,6 +429,14 @@ int kemu_chip8_run(kemu_chip8_t* chip) {
     unsigned int elapsed = ((end.tv_nsec - start.tv_nsec) / 1000);
     if (elapsed < frame_time) {
       usleep((frame_time - elapsed));
+    }
+    int cmd = kemu_hmi_cmd_keys_get(chip->hmi);
+    if(cmd & KEMU_HMI_CMD_END) {
+      break;
+    } else if (cmd & KEMU_HMI_CMD_RELOAD) {
+      kemu_chip8_load_rom(chip, chip->rom_path);
+      kemu_display_clear(chip->display);
+      chip->pc = KEMU_CHIP8_RAM_OFF;
     }
   }
   kemu_display_destroy(chip->display);

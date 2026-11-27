@@ -42,6 +42,7 @@ struct kemu_chip8_s {
   kemu_chip8_op_t* ops;
   kemu_display_t* display;
   kemu_hmi_t* hmi;
+  const char* rom_path;
 };
 
 int kemu_chip8_init(kemu_chip8_t* chip, kemu_display_t* display,

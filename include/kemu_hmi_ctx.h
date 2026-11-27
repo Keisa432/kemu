@@ -23,6 +23,7 @@ struct kemu_hmi_ops_s {
   void (*destory)(kemu_hmi_t* hmi);
   int (*poll)(kemu_hmi_t* hmi);
   int (*key_pressed)(kemu_hmi_t* hmi, uint8_t key);
+  int (*cmd_keys_get)(kemu_hmi_t* hmi);
 };
 
 kemu_hmi_t* kemu_hmi_terminal_new(void);

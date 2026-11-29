@@ -1,10 +1,18 @@
-CC ?= gcc
+ifeq ($(PLATFORM),linux)
+CC := gcc
+PLATFORM_DIR := ./src/platform/linux
+BUILD_DIR = ./build/linux
+else ifeq ($(PLATFORM),win)
+CC := i686-w64-mingw32-gcc
+PLATFORM_DIR := ./src/platform/windows
+BUILD_DIR = ./build/win
+EXE=.exe
+endif
+
 CCFLAGS :=  -Wall -Wextra -Werror -Wuninitialized -Wshadow -fsanitize=address -g -fdiagnostics-color=always -MMD -MP
 LDFLAGS := -fsanitize=address
 
-BUILD_DIR = ./build
-
-SRCS := $(shell find ./src -iname "*.c")
+SRCS := $(shell find ./src $(PLATFORM_DIR) -maxdepth 1 -iname "*.c")
 INC := -I ./include
 OBJS := $(patsubst %.c, $(BUILD_DIR)/%.o, $(SRCS))
 DEPS := $(OBJS:.o=.d)
@@ -14,7 +22,7 @@ install: $(NAME)
 
 # linking
 $(NAME): $(OBJS)
-	$(CC) $(INC) $^ -o $(BUILD_DIR)/$(NAME) $(LDFLAGS)
+	$(CC) $(INC) $^ -o $(BUILD_DIR)/$(NAME)$(EXE) $(LDFLAGS)
 
 #building
 $(BUILD_DIR)/%.o: %.c

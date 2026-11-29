@@ -5,10 +5,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 #include <unistd.h>
 
-#define KEMU_CHIP8_INST_PER_FRAME 12
+#include "kemu_platform.h"
+
+#define KEMU_CHIP8_INST_PER_FRAME 20
 
 static uint8_t ram_fonts[] = {
     0xF0, 0x90, 0x90, 0x90, 0xF0,  // 0
@@ -29,16 +30,6 @@ static uint8_t ram_fonts[] = {
     0xF0, 0x80, 0xF0, 0x80, 0x80   // F
 
 };
-
-/* Time helper ***************************************************************/
-
-#define kemu_chip8_time_get(_ts)                       \
-  do {                                                 \
-    if (clock_gettime(CLOCK_MONOTONIC, (_ts)) == -1) { \
-      fprintf(stderr, "Could not get time");           \
-      abort();                                         \
-    }                                                  \
-  } while (0)
 
 /* instruction decoding ******************************************************/
 
@@ -408,13 +399,10 @@ l_end:
 }
 
 int kemu_chip8_run(kemu_chip8_t* chip) {
-  unsigned int frame_time = ((1000 * 1000) / 60);
+  kemu_interval_t frame_time = ((1000 * 1000) / 60);
+  kemu_interval_t start = kemu_time_get_us();
 
   while (1) {
-    struct timespec start, end;
-
-    kemu_chip8_time_get(&start);
-
     kemu_hmi_poll(chip->hmi);
 
     for (int i = 0; i < KEMU_CHIP8_INST_PER_FRAME; i++) {
@@ -425,10 +413,11 @@ int kemu_chip8_run(kemu_chip8_t* chip) {
     kemu_display_update(chip->display);
     kemu_chip8_timer_update(chip);
 
-    kemu_chip8_time_get(&end);
-    unsigned int elapsed = ((end.tv_nsec - start.tv_nsec) / 1000);
-    if (elapsed < frame_time) {
-      usleep((frame_time - elapsed));
+    start += frame_time;
+    kemu_interval_t end = kemu_time_get_us();
+    kemu_interval_t remaining = start - end;
+    if (remaining > 0) {
+      usleep(remaining);
     }
     int cmd = kemu_hmi_cmd_keys_get(chip->hmi);
     if(cmd & KEMU_HMI_CMD_END) {

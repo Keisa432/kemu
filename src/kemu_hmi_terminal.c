@@ -1,20 +1,19 @@
-#include <poll.h>
-#include <stdarg.h>
 #include <stdio.h>
-#include <termios.h>
 #include <unistd.h>
 
 #include "kemu_hmi.h"
 #include "kemu_hmi_ctx.h"
+#include "kemu_platform.h"
 
 #define KEMU_HMI_KITTY_CSI "\x1b\x5b"
 #define KEMU_HMI_KITTY_QUERY KEMU_HMI_KITTY_CSI "?u"
 #define KEMU_HMI_KITTY_ON KEMU_HMI_KITTY_CSI ">11u"
 #define KEMU_HMI_KITTY_OFF KEMU_HMI_KITTY_CSI "<u"
+// TODO opaque pointer for settings -> kemu_term_t added to kemu_platform.h?
 
 typedef struct kemu_hmi_terminal_s {
   kemu_hmi_t base;
-  struct termios saved;
+  kemu_term_t* io;
   uint8_t buf[128];
   size_t off;
   uint8_t flags;
@@ -26,18 +25,16 @@ typedef struct kemu_hmi_key_s {
   int modifier;
 } kemu_hmi_key_t;
 
-/* Kitty helpers
- **************************************************************/
+/* Kitty helpers **************************************************************/
 
 static int kemu_hmi_terminal_kitty_detect(void) {
   char buf[256] = {0};
   size_t read_len = 0;
   int supported = 0;
-  struct pollfd pfd = {.fd = STDIN_FILENO, .events = POLLIN};
 
   write(STDOUT_FILENO, KEMU_HMI_KITTY_QUERY, sizeof(KEMU_HMI_KITTY_QUERY) - 1);
-
-  while (read_len < (sizeof(buf) - 1) && (poll(&pfd, 1, 200) > 0)) {
+  usleep(200000);
+  do {
     size_t b = read(STDIN_FILENO, buf, (sizeof(buf) - 1) - read_len);
     if (b <= 0) {
       break;
@@ -46,7 +43,7 @@ static int kemu_hmi_terminal_kitty_detect(void) {
     if (strstr(buf, KEMU_HMI_KITTY_CSI "?") && strchr(buf, 'u')) {
       supported = 1;
     }
-  }
+  } while (read_len < (sizeof(buf) - 1));
 
   return supported;
 }
@@ -106,8 +103,8 @@ void kemu_hmi_terminal_key_parse(kemu_hmi_terminal_t* h, uint8_t* buf,
   }
 
   /*ctrl pressed set system actions */
-  if((modifier - 1) == 4) {
-    if(key == 'r') {
+  if ((modifier - 1) == 4) {
+    if (key == 'r') {
       h->flags |= KEMU_HMI_CMD_RELOAD;
     } else if (key == 'c') {
       h->flags |= KEMU_HMI_CMD_END;
@@ -133,12 +130,7 @@ static void kemu_hmi_terminal_destory(kemu_hmi_t* hmi) {
     fprintf(stderr, "Could not disable kitty mode %d (%s)\n", rc, strerror(rc));
   }
 
-  rc = tcsetattr(STDIN_FILENO, TCSAFLUSH, &h->saved);
-  if (rc != 0) {
-    rc = errno;
-    fprintf(stderr, "Could not restore terminal attributes %d (%s)\n", rc,
-            strerror(rc));
-  }
+  kemu_term_shutdown(h->io);
 
   free(h);
   return;
@@ -200,37 +192,20 @@ static kemu_hmi_ops_t ops = {
 
 kemu_hmi_t* kemu_hmi_terminal_new(void) {
   int rc = 0;
-  struct termios new;
 
   kemu_hmi_terminal_t* hmi = calloc(1, sizeof(*hmi));
   if (!hmi) {
     goto l_error;
   }
 
-  /* save current terminal settings to restore on shutdown */
-  rc = tcgetattr(STDIN_FILENO, &hmi->saved);
-  if (rc != 0) {
-    rc = errno;
-    fprintf(stderr, "Could no retrieve terminal attributes %d (%s)", rc,
-            strerror(rc));
-    goto l_error;
-  }
-
-  /* setup terminal, non canonical, do not display echo */
-  new = hmi->saved;
-  new.c_lflag &= ~(ICANON | ECHO);
-  new.c_cc[VMIN] = 0;
-  new.c_cc[VTIME] = 0;
-  rc = tcsetattr(STDIN_FILENO, TCSAFLUSH, &new);
-  if (rc != 0) {
-    rc = errno;
-    fprintf(stderr, "Could no set terminal attributes %d (%s)", rc,
-            strerror(rc));
+  hmi->io = kemu_term_init();
+  if (!hmi->io) {
     goto l_error;
   }
 
   hmi->base.ops = &ops;
   if (!kemu_hmi_terminal_kitty_detect()) {
+    fprintf(stderr, "kitty mode not supported in this terminal.\n");
     goto l_error;
   }
 
@@ -245,7 +220,7 @@ kemu_hmi_t* kemu_hmi_terminal_new(void) {
 
 l_error:
   if (hmi) {
-    tcsetattr(STDIN_FILENO, TCSAFLUSH, &hmi->saved);
+    kemu_term_shutdown(hmi->io);
     free(hmi);
   }
   return NULL;

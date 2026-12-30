@@ -10,6 +10,19 @@
 #include "kemu_hmi.h"
 #include "kemu_chip8.h"
 
+/* TODO 
+ * # Windows Port:
+ * - probably need to wrap read(/write) as well as read/write on windows always
+ *   linebuffers -> use readFile/writeFile.
+ * - For escape sequence support add ENABLE_VIRTUAL_TERMINAL_PROCESSING to terminal
+ *   mode otherwise clearing and setting screen wont work. 
+ * # General
+ * - add SDL support
+ * - support super chip and other instrucitons
+ * - prevent out of bounds for PC (chip8 address spaces is 12bit -> 16bit variable)
+ *   Simulate exception and restart program?
+ */
+
 #define KEMU_ARG_TYPE_SHORT 1
 #define KEMU_ARG_TYPE_LONG 2
 

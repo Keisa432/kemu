@@ -1,16 +1,17 @@
 ifeq ($(PLATFORM),linux)
 CC := gcc
 PLATFORM_DIR := ./src/platform/linux
-BUILD_DIR = ./build/linux
+BUILD_DIR := ./build/linux
+CCFLAGS := -fsanitize=address
+LDFLAGS := -fsanitize=address
 else ifeq ($(PLATFORM),win)
 CC := i686-w64-mingw32-gcc
 PLATFORM_DIR := ./src/platform/windows
-BUILD_DIR = ./build/win
+BUILD_DIR := ./build/win
 EXE=.exe
 endif
 
-CCFLAGS :=  -Wall -Wextra -Werror -Wuninitialized -Wshadow -fsanitize=address -g -fdiagnostics-color=always -MMD -MP
-LDFLAGS := -fsanitize=address
+CCFLAGS +=  -Wall -Wextra -Werror -Wuninitialized -Wshadow  -g -fdiagnostics-color=always -MMD -MP
 
 SRCS := $(shell find ./src $(PLATFORM_DIR) -maxdepth 1 -iname "*.c")
 INC := -I ./include

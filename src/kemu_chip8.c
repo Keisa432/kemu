@@ -406,6 +406,11 @@ int kemu_chip8_run(kemu_chip8_t* chip) {
     kemu_hmi_poll(chip->hmi);
 
     for (int i = 0; i < KEMU_CHIP8_INST_PER_FRAME; i++) {
+      /* chip-8 address space is 12bit. Abort on invalid PC address */
+      if(chip->pc > 0x0FFF) {
+        fprintf(stderr, "Invalid programm address %x\n", chip->pc);
+        abort();
+      }
       uint16_t inst = kemu_chip8_fetch(chip->ram + chip->pc);
       chip->pc += 2;
       kemu_chip8_exec(chip, inst);

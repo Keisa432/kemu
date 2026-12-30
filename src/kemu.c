@@ -19,8 +19,6 @@
  * # General
  * - add SDL support
  * - support super chip and other instrucitons
- * - prevent out of bounds for PC (chip8 address spaces is 12bit -> 16bit variable)
- *   Simulate exception and restart program?
  */
 
 #define KEMU_ARG_TYPE_SHORT 1
